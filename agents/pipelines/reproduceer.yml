@@ -1,0 +1,26 @@
+# Agent-pipeline: reproduceer
+trigger: none
+pr: none
+
+parameters:
+  - name: workItemId
+    displayName: Work item ID
+    type: string
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: noordlijn-agents
+
+steps:
+  - checkout: self
+    persistCredentials: true
+    fetchDepth: 0
+  - script: npm install -g @anthropic-ai/claude-code
+    displayName: Agent installeren
+  - script: bash agents/run.sh reproduceer ${{ parameters.workItemId }}
+    displayName: Agent reproduceer draaien
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      LLM_API_KEY: $(LLM_API_KEY)

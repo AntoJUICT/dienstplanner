@@ -1,0 +1,22 @@
+# Dispatcher: zoekt work items met de tag "agent" en start de juiste agent-pipeline.
+trigger: none
+pr: none
+
+# Schema: haal de commentaartekens weg om de dispatcher elke 5 minuten te laten draaien (tijden zijn UTC).
+# schedules:
+#   - cron: '*/5 * * * *'
+#     displayName: Dispatcher
+#     branches:
+#       include:
+#         - main
+#     always: true
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - checkout: self
+  - script: bash agents/dispatch.sh
+    displayName: Work items met tag agent verwerken
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)

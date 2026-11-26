@@ -1,0 +1,27 @@
+services:
+  api:
+    build: ./apps/api
+    environment:
+      ConnectionStrings__Default: "Data Source=/data/dienstplanner.db"
+      TZ: UTC
+    volumes:
+      - dbdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health HTTP/1.0\r\n\r\n\" >&3 && grep -q ok <&3'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  web:
+    build: ./apps/web
+    ports:
+      - "8081:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+volumes:
+  dbdata:
