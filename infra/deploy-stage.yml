@@ -1,0 +1,47 @@
+# Startpunt voor de uitrol naar Azure. Deze stage is nog niet af.
+# Voeg hem toe aan je eigen pipeline, na de stage die bouwt en test (hier: Bouw).
+# Nodig: een service connection met de naam azure-dienstplanner, en de
+# pipeline-variabelen RESOURCEGROEP, NAAM en TOEGESTAAN_IP.
+stages:
+  - stage: Uitrol
+    dependsOn: Bouw
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: uitrol
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: Uitrollen naar Azure Container Apps
+            inputs:
+              azureSubscription: azure-dienstplanner
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                ADRESSEN="$(bash infra/controleer-variabelen.sh | tail -n 1)"
+                TAG="$BUILD_BUILDID"
+
+                # 1. De registry: moet bestaan voordat er images in kunnen.
+                REGISTRY="$(az deployment group create -g "$RESOURCEGROEP" -n "registry-$NAAM-$TAG" \
+                  -f infra/registry.bicep -p naam="$NAAM" \
+                  --query properties.outputs.registryNaam.value -o tsv)"
+                LOGIN="$(az acr show -n "$REGISTRY" --query loginServer -o tsv)"
+
+                # 2. Images bouwen en pushen.
+                # Nog te doen: meld je aan bij de registry en bouw en push de images
+                # van apps/web en apps/api. Gebruik $LOGIN als adres en $TAG als tag.
+
+                # 3. De app uitrollen.
+                # Nog te doen: rol infra/main.bicep uit in dezelfde resourcegroep.
+                # Kijk in dat bestand welke parameters het verwacht. De lijst met
+                # toegestane adressen staat in $ADRESSEN. Geef ook feedbackModus
+                # ($FEEDBACK_MODUS, of pipeline als die leeg is), azdoOrgUrl
+                # ($SYSTEM_COLLECTIONURI) en azdoProject ($SYSTEM_TEAMPROJECT) mee.
+                # Toon aan het eind het adres van de app (uitvoer appUrl).
+            env:
+              RESOURCEGROEP: $(RESOURCEGROEP)
+              NAAM: $(NAAM)
+              TOEGESTAAN_IP: $(TOEGESTAAN_IP)
+              FEEDBACK_MODUS: $(FEEDBACK_MODUS)

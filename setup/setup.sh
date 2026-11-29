@@ -3,12 +3,15 @@
 # nadat de repository is geïmporteerd.
 #
 #   setup/setup.sh --org https://dev.azure.com/<organisatie> --project <project> [--repo <repo>]
-#                  [--stand blok-N] [--opruimen]
+#                  [--stap N] [--stand stap-N] [--opruimen]
 #
-# Het script is idempotent: een tweede run verandert niets. Alles wat het aanmaakt is te herkennen aan
-# de tag "noordlijn-start" (work items) of de naam "noordlijn-*" (pipelines, variable group).
+# Zonder extra opties maakt het script de work items, de variable group, de regel op main en de rechten
+# aan. Pipelines maak je zelf, stap voor stap. Het script is idempotent: een tweede run verandert niets.
+# Alles wat het aanmaakt is te herkennen aan de tag "noordlijn-start" of de naam "noordlijn-*".
 #
-#   --stand blok-N   zet de work items in de toestand die hoort bij het einde van blok N (1 t/m 5)
+#   --stap N         zet ook de pipelines tot en met stap N klaar (1 t/m 6), vanuit uitwerkingen/.
+#                    Een pipeline die je zelf al hebt aangemaakt, blijft zoals hij is.
+#   --stand stap-N   zet de work items in de toestand die hoort bij het einde van stap N (1 t/m 6)
 #   --opruimen       verwijdert alles wat dit script heeft aangemaakt
 set -euo pipefail
 
@@ -17,23 +20,26 @@ ROOT="$(cd "$HERE/.." && pwd)"
 ITEMS="$HERE/workitems.json"
 SEED_TAG="noordlijn-start"
 GROUP="noordlijn-agents"
-PIPELINES=(audit reproduceer fix testplan dispatcher ci)
+PIPELINES=(ci audit reproduceer testplan fix dispatcher feedback)
+SERVICE_CONNECTION="azure-dienstplanner"
 
-ORG="" PROJECT="" REPO="" STAND="" CLEANUP=0
+ORG="" PROJECT="" REPO="" STAND="" STAP="" CLEANUP=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --org) ORG="${2:?--org heeft een waarde nodig}"; shift 2 ;;
     --project) PROJECT="${2:?--project heeft een waarde nodig}"; shift 2 ;;
     --repo) REPO="${2:?--repo heeft een waarde nodig}"; shift 2 ;;
     --stand) STAND="${2:?--stand heeft een waarde nodig}"; shift 2 ;;
+    --stap) STAP="${2:?--stap heeft een waarde nodig}"; shift 2 ;;
     --opruimen) CLEANUP=1; shift ;;
-    -h | --help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Onbekende optie: $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$ORG" ] && [ -n "$PROJECT" ] || { echo "Gebruik: setup.sh --org <url> --project <naam> [--repo <naam>] [--stand blok-N] [--opruimen]" >&2; exit 2; }
+[ -n "$ORG" ] && [ -n "$PROJECT" ] || { echo "Gebruik: setup.sh --org <url> --project <naam> [--repo <naam>] [--stap N] [--stand stap-N] [--opruimen]" >&2; exit 2; }
 REPO="${REPO:-$PROJECT}"
-if [ -n "$STAND" ] && ! [[ "$STAND" =~ ^blok-[1-5]$ ]]; then echo "--stand verwacht blok-1 t/m blok-5, kreeg: $STAND" >&2; exit 2; fi
+if [ -n "$STAND" ] && ! [[ "$STAND" =~ ^stap-[1-6]$ ]]; then echo "--stand verwacht stap-1 t/m stap-6, kreeg: $STAND" >&2; exit 2; fi
+if [ -n "$STAP" ] && ! [[ "$STAP" =~ ^[1-6]$ ]]; then echo "--stap verwacht een getal van 1 t/m 6, kreeg: $STAP" >&2; exit 2; fi
 
 # A native jq.exe on Windows ends lines with CRLF; harmless elsewhere.
 jq() { command jq "$@" | tr -d '\r'; }
@@ -91,6 +97,9 @@ if [ "$CLEANUP" = 1 ]; then
   gid="$("${AZ[@]}" pipelines variable-group list --group-name "$GROUP" "${OPT[@]}" -o json | jq -r '.[0].id // empty')"
   if [ -n "$gid" ]; then "${AZ[@]}" pipelines variable-group delete --id "$gid" --yes "${OPT[@]}" -o none; log "  variable group $GROUP verwijderd"; fi
   log "De rechten van de Build Service zijn niet teruggedraaid; die zijn nodig om de pipelines te laten werken."
+  log "In Azure is niets verwijderd. Heb je de app uitgerold, ruim dan zelf op:"
+  log "  az group delete --name <jouw resourcegroep>      (alleen als de groep voor vandaag is gemaakt)"
+  log "  de service connection $SERVICE_CONNECTION (Project settings > Service connections) en de app-registratie die erbij hoort"
   log "Klaar."
   exit 0
 fi
@@ -115,19 +124,19 @@ for ((i = 0; i < COUNT; i++)); do
   log "  $key aangemaakt als $type $id"
 done
 
-# --stand: set the state of each work item to match the end of that block.
+# --stand: set the state of each work item to match the end of that step.
 if [ -n "$STAND" ]; then
-  BLOK="${STAND#blok-}"
+  NA_STAP="${STAND#stap-}"
   log "Bord instellen op $STAND..."
   ALL="$(seeded_items)"
   for ((i = 0; i < COUNT; i++)); do
     key="$(jq -r ".items[$i].id" "$ITEMS")"
     soort="$(jq -r ".items[$i].soort" "$ITEMS")"
-    klaar="$(jq -r ".items[$i].klaar_na_blok" "$ITEMS")"
+    klaar="$(jq -r ".items[$i].klaar_na_stap" "$ITEMS")"
     id="$(jq -r --arg k "noordlijn-$key" '.[] | select(.fields["System.Tags"] // "" | contains($k)) | .id' <<<"$ALL" | head -n 1)"
     [ -n "$id" ] || continue
     current="$(jq -r --arg k "noordlijn-$key" '.[] | select(.fields["System.Tags"] // "" | contains($k)) | .fields["System.State"] // ""' <<<"$ALL" | head -n 1)"
-    if [ "$klaar" -le "$BLOK" ]; then want="$(closed_state "$soort")"; else want="__open__"; fi
+    if [ "$klaar" -le "$NA_STAP" ]; then want="$(closed_state "$soort")"; else want="__open__"; fi
     if [ "$want" = "__open__" ]; then
       if [ "$current" = "$(closed_state "$soort")" ]; then
         "${AZ[@]}" boards work-item update --id "$id" --state "$(case "$PROCESS" in Basic) echo "To Do" ;; Scrum) echo "New" ;; Agile) echo "New" ;; esac)" "${OPT[@]}" -o none
@@ -153,38 +162,72 @@ else
   log "  $GROUP bestaat al"
 fi
 
-# ---------------------------------------------------------------- pipelines
-log "Pipelines..."
-declare -A PIPELINE_ID
-for name in "${PIPELINES[@]}"; do
-  pid="$("${AZ[@]}" pipelines list --name "noordlijn-$name" "${OPT[@]}" -o json | jq -r '.[0].id // empty')"
-  if [ -z "$pid" ]; then
-    pid="$("${AZ[@]}" pipelines create --name "noordlijn-$name" --repository "$REPO" --repository-type tfsgit --branch main \
-      --yml-path "agents/pipelines/$name.yml" --skip-first-run true "${OPT[@]}" -o json | jq -r '.id')"
-    log "  noordlijn-$name aangemaakt"
-  else
-    log "  noordlijn-$name bestaat al"
-  fi
-  PIPELINE_ID[$name]="$pid"
-done
-
-# ---------------------------------------------------------------- branch policies on main
-log "Branch policies op main..."
+# ---------------------------------------------------------------- branch policy on main
+log "Regel op main..."
 POLICIES="$("${AZ[@]}" repos policy list --branch main --repository-id "$REPO_ID" "${OPT[@]}" -o json)"
 if jq -e '.[] | select(.type.displayName == "Minimum number of reviewers")' <<<"$POLICIES" >/dev/null; then
   log "  reviewers-policy bestaat al"
 else
+  # The creator's vote counts: most participants work alone. A pull request opened by an agent
+  # comes from the Build Service, so the person approving it is still a second party.
   "${AZ[@]}" repos policy approver-count create --branch main --repository-id "$REPO_ID" --blocking true --enabled true \
-    --minimum-approver-count 1 --creator-vote-counts false --allow-downvotes false --reset-on-source-push false "${OPT[@]}" -o none
-  log "  minimaal 1 reviewer, indiener telt niet mee"
+    --minimum-approver-count 1 --creator-vote-counts true --allow-downvotes false --reset-on-source-push false "${OPT[@]}" -o none
+  log "  wijzigen kan alleen via een pull request met minimaal 1 goedkeuring"
 fi
-if jq -e '.[] | select(.type.displayName == "Build" and (.settings.displayName // "") == "noordlijn-validatie")' <<<"$POLICIES" >/dev/null; then
-  log "  build validation bestaat al"
-else
-  "${AZ[@]}" repos policy build create --branch main --repository-id "$REPO_ID" --blocking true --enabled true \
-    --build-definition-id "${PIPELINE_ID[ci]}" --display-name "noordlijn-validatie" \
-    --manual-queue-only false --queue-on-source-update-only true --valid-duration 720 "${OPT[@]}" -o none
-  log "  build validation met noordlijn-ci"
+
+# ---------------------------------------------------------------- pipelines (only with --stap N)
+pipeline_id() { "${AZ[@]}" pipelines list --name "noordlijn-$1" "${OPT[@]}" -o json | jq -r '.[0].id // empty'; }
+pipelines_for_step() {
+  case "$1" in
+    1) echo "ci" ;;
+    2) echo "audit" ;;
+    3) echo "reproduceer testplan" ;;
+    4) echo "fix" ;;
+    6) echo "dispatcher feedback" ;;
+  esac
+}
+if [ -n "$STAP" ]; then
+  log "Pipelines tot en met stap $STAP..."
+  for ((s = 1; s <= STAP; s++)); do
+    for name in $(pipelines_for_step "$s"); do
+      if [ -z "$(pipeline_id "$name")" ]; then
+        "${AZ[@]}" pipelines create --name "noordlijn-$name" --repository "$REPO" --repository-type tfsgit --branch main \
+          --yml-path "uitwerkingen/stap-$s/$name.yml" --skip-first-run true "${OPT[@]}" -o none
+        log "  noordlijn-$name aangemaakt (uitwerkingen/stap-$s/$name.yml)"
+      else
+        log "  noordlijn-$name bestaat al"
+      fi
+    done
+  done
+  CI_ID="$(pipeline_id ci)"
+
+  if jq -e '.[] | select(.type.displayName == "Build" and (.settings.displayName // "") == "noordlijn-validatie")' <<<"$POLICIES" >/dev/null; then
+    log "  build validation bestaat al"
+  else
+    "${AZ[@]}" repos policy build create --branch main --repository-id "$REPO_ID" --blocking true --enabled true \
+      --build-definition-id "$CI_ID" --display-name "noordlijn-validatie" \
+      --manual-queue-only false --queue-on-source-update-only true --valid-duration 720 "${OPT[@]}" -o none
+    log "  build validation met noordlijn-ci"
+  fi
+
+  if [ "$STAP" -ge 5 ]; then
+    # Only the worked-out pipeline of step 1 is moved on to the one with the rollout. A pipeline the participant made is left alone.
+    CI_PATH="$("${AZ[@]}" pipelines show --id "$CI_ID" "${OPT[@]}" -o json | jq -r '.process.yamlFilename // ""')"
+    CI_PATH="${CI_PATH#/}"
+    if [ "$CI_PATH" = "uitwerkingen/stap-1/ci.yml" ]; then
+      "${AZ[@]}" pipelines update --id "$CI_ID" --yml-path "uitwerkingen/stap-5/ci.yml" "${OPT[@]}" -o none
+      log "  noordlijn-ci gebruikt nu uitwerkingen/stap-5/ci.yml (met de uitrol)"
+    elif [ "$CI_PATH" != "uitwerkingen/stap-5/ci.yml" ]; then
+      log "  noordlijn-ci gebruikt $CI_PATH; dat blijft zo. De uitrol staat uitgewerkt in uitwerkingen/stap-5/ci.yml."
+    fi
+    if "${AZ[@]}" devops service-endpoint list "${OPT[@]}" -o json | jq -e --arg n "$SERVICE_CONNECTION" '.[] | select(.name == $n)' >/dev/null; then
+      log "  service connection $SERVICE_CONNECTION gevonden"
+    else
+      log "  LET OP: de service connection $SERVICE_CONNECTION ontbreekt. Zonder die verbinding kan de pipeline niet uitrollen."
+      log "          Maak hem aan onder Project settings > Service connections > Azure Resource Manager (workload identity federation)."
+    fi
+    log "  Zet op noordlijn-ci de pipeline-variabelen RESOURCEGROEP, NAAM en TOEGESTAAN_IP (Pipelines > noordlijn-ci > Edit > Variables)."
+  fi
 fi
 
 # ---------------------------------------------------------------- permissions for the Build Service
@@ -237,4 +280,4 @@ else
   # Deliberately not granted: Bypass policies when pushing / completing pull requests, Force push.
 fi
 
-log "Klaar. Vul nog de secret LLM_API_KEY in de variable group $GROUP in."
+log "Klaar. Vul nog de secret LLM_API_KEY in de variable group $GROUP in (Pipelines > Library)."

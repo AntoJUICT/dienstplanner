@@ -1,0 +1,53 @@
+# Stap 5: uitrollen naar je eigen Azure
+
+## Doel
+
+Na deze stap rolt een merge naar `main` de applicatie uit naar je eigen Azure. De applicatie is alleen bereikbaar vanaf het adres dat jij toestaat.
+
+## Wat staat klaar
+
+- `infra/registry.bicep`, `infra/omgeving.bicep` en `infra/main.bicep`: de beschrijving van wat er in Azure komt.
+- `infra/deploy-stage.yml`: een stage die nog niet af is. Het eerste deel staat er, deel twee en drie zijn aan jou.
+- `infra/controleer-variabelen.sh`: stopt de uitrol als een variabele ontbreekt of niet klopt.
+- De omgeving die je vanochtend hebt laten aanmaken met `setup/azure-voorbereiden.sh`.
+
+## Wat je bouwt
+
+1. Een service connection met de naam `azure-dienstplanner`. Die naam ligt vast.
+2. Drie pipeline-variabelen op `noordlijn-ci`.
+3. Een tweede stage in je `pipelines/ci.yml`, die na `Bouw` de applicatie uitrolt.
+
+## Zo doe je het
+
+1. Maak de service connection: **Project settings > Service connections > New service connection > Azure Resource Manager**. Kies **Workload identity federation (automatic)**, je subscription en je resourcegroep. Naam: `azure-dienstplanner`. Hiermee krijgt de pipeline een identiteit in Azure, zonder opgeslagen wachtwoord.
+2. Zoek je publieke IP-adres op in de browser van je laptop. Niet in Cloud Shell: die zit op een ander adres.
+3. Zet op `noordlijn-ci` de variabelen (**Edit > Variables**):
+
+   | Variabele | Waarde |
+   |---|---|
+   | `RESOURCEGROEP` | de resourcegroep van vanochtend |
+   | `NAAM` | het achtervoegsel van vanochtend |
+   | `TOEGESTAAN_IP` | je publieke adres; meerdere adressen scheid je met een komma |
+
+4. Neem de stage uit `infra/deploy-stage.yml` over in je `pipelines/ci.yml` en maak hem af. Lees `infra/main.bicep` om te zien welke parameters de uitrol verwacht.
+5. Breng de wijziging via een pull request naar `main`. De uitrol draait alleen op `main`.
+6. De eerste keer vraagt de run toestemming om de service connection te gebruiken. Geef die in het scherm van de run.
+7. Open het adres dat de run aan het eind toont en log in met een van de gebruikers uit de README.
+
+## Klaar als
+
+- De applicatie draait op een adres in jouw Azure en je kunt inloggen.
+- Vanaf een ander netwerk, bijvoorbeeld je telefoon op mobiel internet, krijg je geen toegang.
+- Een nieuwe merge naar `main` rolt binnen een paar minuten opnieuw uit.
+
+## Vragen voor de review
+
+- Welke rechten heeft de pipeline in jouw Azure, en waar zie je dat?
+- Wat gebeurt er als `TOEGESTAAN_IP` leeg is? Probeer het niet uit, lees het na.
+- Wat stelde je AI-assistent voor dat je niet hebt overgenomen?
+
+## Loop je vast
+
+- Krijg je geen toegang tot je eigen applicatie, dan klopt het adres in `TOEGESTAAN_IP` niet. Pas de variabele aan en start de pipeline opnieuw.
+- Een werkende versie staat in `uitwerkingen/stap-5/ci.yml`. Met `--stap 5` zet `setup/setup.sh` de pipeline voor je klaar en zegt het of de service connection er is.
+- Lukt het aanmaken van de service connection niet in jouw omgeving, meld het dan. Werk deze stap mee met je buur.

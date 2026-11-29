@@ -2,14 +2,14 @@
 trigger: none
 pr: none
 
-# Schema: haal de commentaartekens weg om de dispatcher elke 5 minuten te laten draaien (tijden zijn UTC).
-# schedules:
-#   - cron: '*/5 * * * *'
-#     displayName: Dispatcher
-#     branches:
-#       include:
-#         - main
-#     always: true
+# Schema: de dispatcher draait elke 5 minuten (tijden zijn UTC).
+schedules:
+  - cron: '*/5 * * * *'
+    displayName: Dispatcher
+    branches:
+      include:
+        - main
+    always: true
 
 pool:
   vmImage: ubuntu-latest

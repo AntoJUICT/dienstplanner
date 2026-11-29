@@ -49,7 +49,12 @@ for id in $IDS; do
   fi
   pipeline_id="$(jq -r --arg n "noordlijn-$role" '.value[] | select(.name == $n) | .id' <<<"$PIPELINES" | head -n 1)"
   if [ -z "$pipeline_id" ]; then
-    echo "Pipeline noordlijn-$role bestaat niet; work item $id overgeslagen."
+    # The tag stays, so the work item is picked up once the pipeline exists. Leave one note, not one per round.
+    echo "Pipeline noordlijn-$role bestaat nog niet; work item $id overgeslagen."
+    comments_url="$PROJECT_URL/_apis/wit/workItems/$id/comments?api-version=7.1-preview.4"
+    if ! api "$comments_url" | jq -r '.comments[]?.text' | grep -qF "pipeline noordlijn-$role bestaat nog niet"; then
+      api -X POST "$comments_url" -d "$(jq -n --arg r "$role"         '{text: ("<div><b>Dispatcher</b></div><div>De pipeline noordlijn-" + $r + " bestaat nog niet. Maak hem aan; dit work item wordt daarna vanzelf opgepakt.</div>")}')" >/dev/null || true
+    fi
     continue
   fi
 
