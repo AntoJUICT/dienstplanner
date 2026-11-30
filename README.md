@@ -12,26 +12,34 @@ Planningsapplicatie voor installatie- en koeltechnische bedrijven. Casusbeschrij
 
 ## Aan de slag
 
-Open Azure Cloud Shell (bash), ingelogd met hetzelfde account als in Azure DevOps, en haal de scripts op:
+Vooraf heb je een eigen Azure DevOps-organisatie die aan je Azure-abonnement is gekoppeld (Organization settings > Billing). Zonder die koppeling draait er geen pipeline.
+
+Open Azure Cloud Shell (bash), ingelogd met hetzelfde account als in Azure DevOps, en draai:
 
 ```bash
-az extension add --name azure-devops
 git clone https://github.com/AntoJUICT/dienstplanner.git
 cd dienstplanner
+bash setup/start.sh --org https://dev.azure.com/<organisatie>
 ```
 
-1. Maak een leeg project in je Azure DevOps-organisatie, met het procesmodel **Agile** (bij het aanmaken onder Advanced), en controleer je omgeving. Dit wijzigt niets:
-   `bash setup/preflight.sh --org https://dev.azure.com/<organisatie> --project <project> --resourcegroep <resourcegroep>`
-   Rood los je eerst op. Een gele regel lees je en loop je zelf na.
-2. Importeer deze repository in je project via **Repos > Import repository**.
-3. Zet het project klaar:
-   `bash setup/setup.sh --org https://dev.azure.com/<organisatie> --project <project> --repo <repository>`
-   Dit maakt de work items, de regel op `main` (wijzigen kan alleen via een pull request met een goedkeuring) en de variable group `noordlijn-agents` aan. Een tweede keer draaien verandert niets.
-4. Vul in **Pipelines > Library > noordlijn-agents** de secret `LLM_API_KEY` in.
-5. Zet alvast klaar wat de uitrol later nodig heeft. Dat duurt een kwartier tot twintig minuten, maar je hoeft er niet op te wachten:
-   `bash setup/azure-voorbereiden.sh --resourcegroep <resourcegroep> --naam <kort achtervoegsel>`
-   Heb je dit vooraf al gedaan, draai het dan opnieuw met dezelfde namen: dat is onschadelijk en dan is het meteen klaar.
-6. Begin bij `opdrachten/stap-1.md`. De rest van de dag werk je in de browser; lokaal installeren is optioneel.
+Het script zet in één keer alles klaar. Wat er al is, laat het staan; een tweede keer draaien is onschadelijk.
+
+1. Het installeert de Azure DevOps-extensie als die ontbreekt.
+2. Het maakt het project `dienstplanner` aan, met het procesmodel Agile.
+3. Het importeert deze repository in dat project.
+4. Het maakt de work items, de regel op `main` (wijzigen kan alleen via een pull request met een goedkeuring) en de variable group `noordlijn-agents` aan.
+5. Het zet in Azure de resourcegroep `rg-dienstplanner` en de omgeving voor de uitrol klaar. Dat duurt een kwartier tot twintig minuten, maar je hoeft er niet op te wachten.
+
+Aan het eind staat een overzicht van je namen en van de commando's die je later nodig hebt, met jouw namen al ingevuld. Daarna doe je zelf nog twee dingen:
+
+- Vul in **Pipelines > Library > noordlijn-agents** de secret `LLM_API_KEY` in.
+- Begin bij `opdrachten/stap-1.md`. De rest van de dag werk je in de browser; lokaal installeren is optioneel.
+
+Wil je andere namen, bijvoorbeeld een resourcegroep die je van je IT-afdeling hebt gekregen? Geef ze mee met `--project`, `--resourcegroep` en `--naam`. Met `--zonder-azure` slaat het script stap 5 over.
+
+Controleren zonder iets te wijzigen kan met `bash setup/preflight.sh --org https://dev.azure.com/<organisatie> --project dienstplanner --resourcegroep rg-dienstplanner`. Rood los je eerst op. Een gele regel lees je en loop je zelf na.
+
+Liever stap voor stap? `setup/setup.sh` en `setup/azure-voorbereiden.sh` doen stap 4 en 5 los; bovenin elk script staat hoe je het aanroept.
 
 Pipelines maakt het script niet: die bouw je vandaag zelf, stap voor stap, in de map `pipelines/`. In `pipelines/README.md` staat welke namen ze krijgen.
 

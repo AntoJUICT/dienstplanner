@@ -241,12 +241,16 @@ bit_for() { # namespace-id action-name
     jq -r --arg n "$2" '.[0].actions[] | select(.name == $n) | .bit' | head -n 1
 }
 ORG_NAME="${ORG%/}"; ORG_NAME="${ORG_NAME##*/}"
-SERVICE="$("${AZ[@]}" rest --method get --resource 499b84ac-1321-427f-aa17-267ca6975798 \
-  --url "https://vssps.dev.azure.com/$ORG_NAME/_apis/graph/users?subjectTypes=svc&api-version=7.1-preview.1" -o json |
-  jq -r --arg p "$PROJECT_ID" '.value[] | select(.principalName == $p or .principalName == ("Build\\" + $p)) | .descriptor' | head -n 1)"
+# Through the extension, not az rest: the extension's sign-in also works for a personal Microsoft account.
+SERVICE_JSON="$("${AZ[@]}" devops invoke --area graph --resource users --query-parameters subjectTypes=svc \
+  --api-version 7.1-preview --org "$ORG" -o json 2>/dev/null || true)"
+SERVICE="$(jq -r --arg p "$PROJECT_ID" '.value[]? | select(.principalName == $p or .principalName == ("Build\\" + $p)) | .descriptor' \
+  <<<"${SERVICE_JSON:-{\}}" 2>/dev/null | head -n 1 || true)"
 
+RECHTEN_OK=1
 if [ -z "$SERVICE" ]; then
-  log "  Build Service niet gevonden; rechten overgeslagen. Zet ze handmatig (zie README)."
+  RECHTEN_OK=0
+  log "  De Build Service van dit project is niet gevonden. De rechten zijn NIET gezet."
 else
   GIT_BITS=0
   for action in GenericContribute CreateBranch PullRequestContribute; do
@@ -280,4 +284,16 @@ else
   # Deliberately not granted: Bypass policies when pushing / completing pull requests, Force push.
 fi
 
+if [ "$RECHTEN_OK" -eq 0 ]; then
+  log ""
+  log "Niet klaar: de rechten voor de Build Service ontbreken. Zonder die rechten kan een agent geen branch pushen,"
+  log "geen pull request openen en geen work item bijwerken. De rest is wel aangemaakt."
+  log "Draai dit script opnieuw. Blijft de melding, zet de rechten dan met de hand:"
+  log "  Project settings > Repositories > $REPO > Security > \"$PROJECT Build Service ($ORG_NAME)\":"
+  log "    Contribute, Create branch en Contribute to pull requests op Allow."
+  log "  Project settings > Project configuration > Areas > de drie puntjes bij $PROJECT > Security > dezelfde gebruiker:"
+  log "    Edit work items in this node op Allow."
+  log "  Pipelines > de drie puntjes rechtsboven > Manage security > dezelfde gebruiker: Queue builds op Allow."
+  exit 1
+fi
 log "Klaar. Vul nog de secret LLM_API_KEY in de variable group $GROUP in (Pipelines > Library)."

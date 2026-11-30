@@ -30,7 +30,15 @@ bad() { printf '%s[ROOD]%s  %s\n' "$R" "$N" "$1"; RED=$((RED + 1)); }
 note() { printf '%s[LET OP]%s %s\n' "$Y" "$N" "$1"; }
 # Een controle die om een reden buiten het project niet kon draaien: geen rood, wel zichtbaar in de afsluiting.
 unsure() { note "$1"; UNSURE=$((UNSURE + 1)); }
-devops_get() { az rest --method get --resource 499b84ac-1321-427f-aa17-267ca6975798 --url "$1" -o json 2>&1 | tr -d '[:cntrl:]' | tr -d '\r'; }
+# Through the extension, not az rest: the extension's sign-in also works for a personal Microsoft account.
+# Prints the answer; when there is none, prints the error text instead, so the caller can tell why.
+devops_invoke() {
+  local out err
+  err="$(mktemp)"
+  out="$(az devops invoke --org "$ORG" --api-version 7.1-preview -o json "$@" 2>"$err" | tr -d '[:cntrl:]')"
+  if [ -n "$out" ]; then printf '%s' "$out"; else tr -d '[:cntrl:]' <"$err"; fi
+  rm -f "$err"
+}
 unknown_identity() { grep -q 'not been materialized' <<<"$1"; }
 IDENTITY_HINT="Azure DevOps kent de identiteit van Cloud Shell nog niet. Open $ORG in je browser, log in met hetzelfde account als in Cloud Shell en draai dit script opnieuw."
 
@@ -58,7 +66,9 @@ else
 
   # Wat mag jij zelf? Dat vraagt Azure DevOps over jouw eigen aanmelding, dus je hoeft er geen beheerder voor te zijn.
   # Bit 2 is "Edit project-level information": Project Administrators hebben het, gewone leden niet.
-  PERM_OUT="$(devops_get "https://dev.azure.com/$ORG_NAME/_apis/permissions/52d39943-cb85-4d7f-8fa8-c6baac873819/2?tokens=%24PROJECT%3Avstfs%3A%2F%2F%2FClassification%2FTeamProject%2F$PROJECT_ID&api-version=7.1")"
+  PERM_OUT="$(devops_invoke --area Security --resource Permissions \
+    --route-parameters securityNamespaceId=52d39943-cb85-4d7f-8fa8-c6baac873819 permissions=2 \
+    --query-parameters "tokens=\$PROJECT:vstfs:///Classification/TeamProject/$PROJECT_ID")"
   if unknown_identity "$PERM_OUT"; then
     unsure "Beheerrechten niet vast te stellen. $IDENTITY_HINT"
   else
@@ -70,7 +80,7 @@ else
   fi
 
   # 3. Parallel jobs
-  USAGE="$(devops_get "https://dev.azure.com/$ORG_NAME/_apis/distributedtask/resourceusage?parallelismTag=Private&poolIsHosted=true&api-version=7.1-preview.2")"
+  USAGE="$(devops_invoke --area distributedtask --resource resourceusage --query-parameters parallelismTag=Private poolIsHosted=true)"
   if unknown_identity "$USAGE"; then
     unsure "Parallel jobs niet vast te stellen. $IDENTITY_HINT"
   else
@@ -140,9 +150,7 @@ else
   done
 fi
 
-DESCRIPTOR="$(az rest --method get --resource 499b84ac-1321-427f-aa17-267ca6975798 \
-  --url "https://dev.azure.com/$ORG_NAME/_apis/connectionData?api-version=7.1-preview.1" -o json 2>/dev/null |
-  jq -r '.authenticatedUser.subjectDescriptor // ""' 2>/dev/null || true)"
+DESCRIPTOR="$(devops_invoke --area Location --resource ConnectionData | jq -r '.authenticatedUser.subjectDescriptor // ""' 2>/dev/null || true)"
 case "$DESCRIPTOR" in
   aad.*) ok "De organisatie is gekoppeld aan Microsoft Entra ID." ;;
   "") unsure "Niet vast te stellen of de organisatie aan Microsoft Entra ID is gekoppeld. Zie Organization settings > Microsoft Entra. Zonder koppeling gebruikt de knop voor meldingen in de app het vangnet (een pipeline)." ;;
