@@ -3,7 +3,7 @@
 #
 #   setup/start.sh --org https://dev.azure.com/<organisatie>
 #                  [--project dienstplanner] [--resourcegroep rg-dienstplanner] [--naam <achtervoegsel>]
-#                  [--locatie westeurope] [--zonder-azure]
+#                  [--locatie <regio>] [--zonder-azure]
 #
 # Het script doet achter elkaar:
 #   1. de Azure DevOps-extensie installeren als die ontbreekt;
@@ -23,7 +23,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 BRON="${DIENSTPLANNER_BRON:-https://github.com/AntoJUICT/dienstplanner.git}"
-ORG="" PROJECT="dienstplanner" RG="rg-dienstplanner" NAAM="" LOCATIE="westeurope" AZURE=1
+ORG="" PROJECT="dienstplanner" RG="rg-dienstplanner" NAAM="" LOCATIE="" AZURE=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --org) ORG="${2:?--org heeft een waarde nodig}"; shift 2 ;;
@@ -96,7 +96,9 @@ fi
 AZURE_UITKOMST="overgeslagen (--zonder-azure)"
 if [ "$AZURE" -eq 1 ]; then
   stap "5. Azure: resourcegroep $RG en de omgeving voor de uitrol"
-  if bash "$HERE/azure-voorbereiden.sh" --resourcegroep "$RG" --naam "$NAAM" --locatie "$LOCATIE"; then
+  REGIO=()
+  if [ -n "$LOCATIE" ]; then REGIO=(--locatie "$LOCATIE"); fi
+  if bash "$HERE/azure-voorbereiden.sh" --resourcegroep "$RG" --naam "$NAAM" ${REGIO[@]+"${REGIO[@]}"}; then
     AZURE_UITKOMST="gestart; het aanmaken duurt een kwartier tot twintig minuten"
   else
     AZURE_UITKOMST="NIET GELUKT. Lees de melding hierboven. De rest staat klaar; draai dit script later opnieuw."
