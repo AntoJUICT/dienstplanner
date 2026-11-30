@@ -163,4 +163,4 @@ echo "         Of je een app-registratie mag maken, is vooraf niet te controlere
 echo
 if [ "$RED" -gt 0 ]; then echo "$RED punt(en) rood. Los die op voor je verder gaat."; exit 1; fi
 if [ "$UNSURE" -gt 0 ]; then echo "Niets rood, maar $UNSURE controle(s) konden niet worden uitgevoerd (zie LET OP hierboven). Controleer die met de hand voor je verder gaat."; exit 0; fi
-echo "Alles groen. Je kunt de repository importeren en setup/setup.sh draaien."
+echo "Alles groen. Heb je setup/start.sh al gedraaid, dan is je omgeving klaar. Anders is dat de volgende stap."

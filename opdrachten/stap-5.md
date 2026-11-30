@@ -9,7 +9,7 @@ Na deze stap rolt een merge naar `main` de applicatie uit naar je eigen Azure. D
 - `infra/registry.bicep`, `infra/omgeving.bicep` en `infra/main.bicep`: de beschrijving van wat er in Azure komt.
 - `infra/deploy-stage.yml`: een stage die nog niet af is. Het eerste deel staat er, deel twee en drie zijn aan jou.
 - `infra/controleer-variabelen.sh`: stopt de uitrol als een variabele ontbreekt of niet klopt.
-- De omgeving die je eerder hebt laten aanmaken met `setup/azure-voorbereiden.sh`.
+- De resourcegroep en de omgeving die `setup/start.sh` bij de voorbereiding heeft aangemaakt. De namen staan in het overzicht van dat script, bij `RESOURCEGROEP` en `NAAM`.
 
 ## Wat je bouwt
 
@@ -25,8 +25,8 @@ Na deze stap rolt een merge naar `main` de applicatie uit naar je eigen Azure. D
 
    | Variabele | Waarde |
    |---|---|
-   | `RESOURCEGROEP` | de resourcegroep die je bij `azure-voorbereiden.sh` opgaf |
-   | `NAAM` | het achtervoegsel dat je daar opgaf |
+   | `RESOURCEGROEP` | `RESOURCEGROEP` uit het overzicht van `setup/start.sh` |
+   | `NAAM` | `NAAM` uit hetzelfde overzicht |
    | `TOEGESTAAN_IP` | je publieke adres; meerdere adressen scheid je met een komma |
 
 4. Neem de stage uit `infra/deploy-stage.yml` over in je `pipelines/ci.yml` en maak hem af. Lees `infra/main.bicep` om te zien welke parameters de uitrol verwacht.

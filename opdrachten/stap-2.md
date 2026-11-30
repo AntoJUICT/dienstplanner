@@ -8,7 +8,7 @@ Na deze stap kun je een agent op een work item zetten. Hij loopt de pakketten, d
 
 - `agents/run.sh`: het script dat het work item ophaalt, de agent start en het rapport terugzet. Lees het; het is korter dan je denkt.
 - `agents/prompts/audit.md`: de opdracht voor deze rol.
-- De variable group `noordlijn-agents` met de secret `LLM_API_KEY`. Die heb je vanochtend ingevuld.
+- De variable group `noordlijn-agents` met de secret `LLM_API_KEY`. Die heb je bij de voorbereiding ingevuld.
 - Op het bord: meldingen met de tag `cve`.
 
 ## Wat je bouwt

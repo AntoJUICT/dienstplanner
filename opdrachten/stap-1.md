@@ -46,4 +46,4 @@ Zet dit in één stage met de naam `Bouw`. In stap 5 komt daar een tweede stage 
 
 ## Loop je vast
 
-Een werkende versie staat in `uitwerkingen/stap-1/ci.yml`. Met `bash setup/setup.sh --org <url> --project <project> --repo <repository> --stap 1` zet het script de pipeline en de build validation voor je klaar.
+Een werkende versie staat in `uitwerkingen/stap-1/ci.yml`. Het commando met `--stap` staat, met jouw namen ingevuld, in het overzicht dat `setup/start.sh` toonde. Met `--stap 1` zet het de pipeline en de build validation voor je klaar. Is je Cloud Shell-sessie verlopen, haal de scripts dan eerst opnieuw op; ook dat commando staat in het overzicht.

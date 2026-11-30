@@ -25,6 +25,7 @@ Beide scripts hebben `SYSTEM_ACCESSTOKEN` nodig. Het feedback-script leest de me
 1. Voeg beide bestanden toe via een pull request en maak de twee pipelines aan.
 2. Geef de applicatie toegang tot je project:
    `bash setup/identiteit.sh --org <url> --project <project> --resourcegroep <resourcegroep> --naam <achtervoegsel>`
+   Dit commando staat, met jouw namen ingevuld, in het overzicht van `setup/start.sh`.
    Zet daarna op `noordlijn-ci` de variabele `FEEDBACK_MODUS` op `identity` en start de pipeline opnieuw.
    Lukt dit niet in jouw omgeving, sla het dan over: de knop verwijst je naar `noordlijn-feedback`, en de rest van de stap blijft hetzelfde.
 3. Laat de agents elkaar opvolgen: voeg in de variable group `noordlijn-agents` de variabele `AGENT_CHAIN` toe met de waarde `1`. Een variabele die geen secret is, komt vanzelf als omgevingsvariabele in het script terecht.
