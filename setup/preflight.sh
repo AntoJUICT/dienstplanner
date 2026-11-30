@@ -23,11 +23,16 @@ jq() { command jq "$@" | tr -d '\r'; }
 FEED_URL="${FEED_URL:-https://feed-noordlijn.yellowmoss-762fc102.westeurope.azurecontainerapps.io/}"
 LLM_ENDPOINT="${LLM_ENDPOINT:-https://api.anthropic.com}"
 ORG_NAME="${ORG%/}"; ORG_NAME="${ORG_NAME##*/}"
-RED=0
+RED=0 UNSURE=0
 if [ -t 1 ]; then G=$'\e[32m'; R=$'\e[31m'; Y=$'\e[33m'; N=$'\e[0m'; else G="" R="" Y="" N=""; fi
 ok() { printf '%s[GROEN]%s %s\n' "$G" "$N" "$1"; }
 bad() { printf '%s[ROOD]%s  %s\n' "$R" "$N" "$1"; RED=$((RED + 1)); }
 note() { printf '%s[LET OP]%s %s\n' "$Y" "$N" "$1"; }
+# Een controle die om een reden buiten het project niet kon draaien: geen rood, wel zichtbaar in de afsluiting.
+unsure() { note "$1"; UNSURE=$((UNSURE + 1)); }
+devops_get() { az rest --method get --resource 499b84ac-1321-427f-aa17-267ca6975798 --url "$1" -o json 2>&1 | tr -d '[:cntrl:]' | tr -d '\r'; }
+unknown_identity() { grep -q 'not been materialized' <<<"$1"; }
+IDENTITY_HINT="Azure DevOps kent de identiteit van Cloud Shell nog niet. Open $ORG in je browser, log in met hetzelfde account als in Cloud Shell en draai dit script opnieuw."
 
 # 1. Tools and login
 if ! command -v jq >/dev/null; then bad "jq ontbreekt. Gebruik Azure Cloud Shell, daar zit het standaard in."; else ok "jq is beschikbaar."; fi
@@ -45,26 +50,39 @@ else
   PROJECT_ID="$(jq -r '.id' <<<"$PROJECT_JSON")"
   PROCESS="$(jq -r '.capabilities.processTemplate.templateName' <<<"$PROJECT_JSON")"
   ok "Project gevonden (procesmodel: $PROCESS)."
-  case "$PROCESS" in Basic | Agile | Scrum) ;; *) bad "Procesmodel $PROCESS wordt niet ondersteund. Gebruik Basic, Agile of Scrum." ;; esac
+  case "$PROCESS" in
+    Agile) ;;
+    Basic | Scrum) note "Het project gebruikt het procesmodel $PROCESS. De dag is getest met Agile. Maak bij voorkeur een nieuw project aan en kies onder Advanced het procesmodel Agile." ;;
+    *) bad "Procesmodel $PROCESS wordt niet ondersteund. Maak een nieuw project aan met het procesmodel Agile." ;;
+  esac
 
-  USER_NAME="$(az account show --query user.name -o tsv 2>/dev/null || true)"
-  PERM="$(az devops security permission show --id 52d39943-cb85-4d7f-8fa8-c6baac873819 --subject "$USER_NAME" \
-    --token "\$PROJECT:vstfs:///Classification/TeamProject/$PROJECT_ID" --org "$ORG" -o json 2>/dev/null |
-    jq -r '[.[].acesDictionary[]?.resolvedPermissions[]? | select(.displayName == "Edit project-level information") | .effectivePermission] | first // "onbekend"')"
-  if [ "$PERM" = "Allow" ] || [ "$PERM" = "Allow (inherited)" ]; then
-    ok "Je hebt beheerrechten op het project."
+  # Wat mag jij zelf? Dat vraagt Azure DevOps over jouw eigen aanmelding, dus je hoeft er geen beheerder voor te zijn.
+  # Bit 2 is "Edit project-level information": Project Administrators hebben het, gewone leden niet.
+  PERM_OUT="$(devops_get "https://dev.azure.com/$ORG_NAME/_apis/permissions/52d39943-cb85-4d7f-8fa8-c6baac873819/2?tokens=%24PROJECT%3Avstfs%3A%2F%2F%2FClassification%2FTeamProject%2F$PROJECT_ID&api-version=7.1")"
+  if unknown_identity "$PERM_OUT"; then
+    unsure "Beheerrechten niet vast te stellen. $IDENTITY_HINT"
   else
-    bad "Geen beheerrechten gevonden (uitkomst: $PERM). Je moet Project Administrator zijn om pipelines, policies en rechten aan te maken."
+    case "$(jq -r 'if (.value | type) == "array" and (.value[0] | type) == "boolean" then (.value[0] | tostring) else "onbekend" end' <<<"$PERM_OUT" 2>/dev/null)" in
+      true) ok "Je hebt beheerrechten op het project." ;;
+      false) bad "Je bent geen Project Administrator van $PROJECT. Dat is nodig om pipelines, policies en rechten aan te maken. Vraag de eigenaar van de organisatie je toe te voegen (Project settings > Permissions > Project Administrators)." ;;
+      *) unsure "Beheerrechten niet vast te stellen (Azure DevOps gaf geen bruikbaar antwoord). Kijk zelf onder Project settings > Permissions > Project Administrators of je erin staat." ;;
+    esac
   fi
 
   # 3. Parallel jobs
-  USAGE="$(az rest --method get --resource 499b84ac-1321-427f-aa17-267ca6975798 \
-    --url "https://dev.azure.com/$ORG_NAME/_apis/distributedtask/resourceusage?parallelismTag=Private&poolIsHosted=true&api-version=7.1-preview.2" -o json 2>/dev/null || true)"
-  TOTAL="$(jq -r '.resourceLimit.totalCount // empty' <<<"${USAGE:-{\}}" 2>/dev/null)"
-  if [ -n "$TOTAL" ] && [ "$TOTAL" -ge 1 ] 2>/dev/null; then
-    ok "Parallel jobs beschikbaar: $TOTAL."
+  USAGE="$(devops_get "https://dev.azure.com/$ORG_NAME/_apis/distributedtask/resourceusage?parallelismTag=Private&poolIsHosted=true&api-version=7.1-preview.2")"
+  if unknown_identity "$USAGE"; then
+    unsure "Parallel jobs niet vast te stellen. $IDENTITY_HINT"
   else
-    bad "Geen parallel jobs voor Microsoft-hosted agents gevonden. Vraag gratis parallelle jobs aan of koop er een (Organization settings > Parallel jobs)."
+    TOTAL="$(jq -r '.resourceLimit.totalCount // empty' <<<"$USAGE" 2>/dev/null)"
+    MINUTES="$(jq -r '.resourceLimit.totalMinutes // empty' <<<"$USAGE" 2>/dev/null)"
+    if { [ -n "$TOTAL" ] && [ "$TOTAL" -ge 1 ]; } 2>/dev/null || { [ -n "$MINUTES" ] && [ "$MINUTES" -ge 1 ]; } 2>/dev/null; then
+      ok "Parallel jobs voor Microsoft-hosted agents beschikbaar${TOTAL:+: $TOTAL}."
+    elif [ -n "$TOTAL$MINUTES" ]; then
+      bad "Je organisatie heeft geen gratis parallel jobs voor Microsoft-hosted agents. Koppel een Azure-subscription: Organization settings > Billing > Set up billing. Daarna kan het even duren voordat de jobs actief zijn; controleer dat onder Organization settings > Parallel jobs."
+    else
+      unsure "Parallel jobs niet vast te stellen. Kijk onder Organization settings > Parallel jobs: bij Microsoft-hosted (private projects) moet minstens 1 job of 1800 minuten staan. Het zeker weten kan door een pipeline met één regel (echo hallo) te starten."
+    fi
   fi
 fi
 
@@ -88,7 +106,13 @@ else
   ok "Azure-subscription: $(jq -r '.name' <<<"$ACCOUNT")."
 
   SCOPE="/subscriptions/$SUB_ID"; WAAR="de subscription"
-  if [ -n "$RG" ]; then SCOPE="$SCOPE/resourceGroups/$RG"; WAAR="resourcegroep $RG"; fi
+  if [ -n "$RG" ]; then
+    if [ "$(az group exists --name "$RG" -o tsv 2>/dev/null | tr -d '[:space:]')" = "true" ]; then
+      SCOPE="$SCOPE/resourceGroups/$RG"; WAAR="resourcegroep $RG"
+    else
+      note "Resourcegroep $RG bestaat nog niet. Je rechten zijn daarom op de hele subscription gecontroleerd. Maak de groep aan in de portal, of laat setup/azure-voorbereiden.sh dat doen."
+    fi
+  fi
   ME="$(az ad signed-in-user show -o json 2>/dev/null | jq -r '.id // empty' 2>/dev/null || true)"
   ME="${ME:-$(jq -r '.user.name' <<<"$ACCOUNT")}"
   ROLES="$(az role assignment list --assignee "$ME" --scope "$SCOPE" --include-inherited --include-groups -o json 2>/dev/null |
@@ -121,9 +145,12 @@ DESCRIPTOR="$(az rest --method get --resource 499b84ac-1321-427f-aa17-267ca69757
   jq -r '.authenticatedUser.subjectDescriptor // ""' 2>/dev/null || true)"
 case "$DESCRIPTOR" in
   aad.*) ok "De organisatie is gekoppeld aan Microsoft Entra ID." ;;
+  "") unsure "Niet vast te stellen of de organisatie aan Microsoft Entra ID is gekoppeld. Zie Organization settings > Microsoft Entra. Zonder koppeling gebruikt de knop voor meldingen in de app het vangnet (een pipeline)." ;;
   *) note "De organisatie lijkt niet gekoppeld aan Microsoft Entra ID. De knop voor meldingen in de app gebruikt dan het vangnet (een pipeline)." ;;
 esac
 echo "         Of je een app-registratie mag maken, is vooraf niet te controleren. Dat blijkt bij het aanmaken van de service connection."
 
 echo
-if [ "$RED" -eq 0 ]; then echo "Alles groen. Je kunt de repository importeren en setup/setup.sh draaien."; else echo "$RED punt(en) rood. Los die op voor je verder gaat."; exit 1; fi
+if [ "$RED" -gt 0 ]; then echo "$RED punt(en) rood. Los die op voor je verder gaat."; exit 1; fi
+if [ "$UNSURE" -gt 0 ]; then echo "Niets rood, maar $UNSURE controle(s) konden niet worden uitgevoerd (zie LET OP hierboven). Controleer die met de hand voor je verder gaat."; exit 0; fi
+echo "Alles groen. Je kunt de repository importeren en setup/setup.sh draaien."

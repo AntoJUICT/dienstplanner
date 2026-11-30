@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<JobService>();
+builder.Services.AddFeedback();
 builder.Services.AddDbContext<AppDb>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=dienstplanner.db"));
 
@@ -130,6 +131,8 @@ app.MapGet("/address-lookup", async (string postcode, string number, HttpContext
     var street = await lookup.FindAsync(postcode, number);
     return street is null ? Results.NotFound() : Results.Ok(new { street });
 });
+
+app.MapFeedback();
 
 app.Run();
 

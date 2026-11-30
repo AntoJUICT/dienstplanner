@@ -12,16 +12,26 @@ Planningsapplicatie voor installatie- en koeltechnische bedrijven. Casusbeschrij
 
 ## Aan de slag
 
-1. Maak een leeg project in je Azure DevOps-organisatie en controleer je omgeving in Azure Cloud Shell:
-   `bash setup/preflight.sh --org https://dev.azure.com/<organisatie> --project <project>` (voer dit uit nadat je de repository hebt gekloond, of kopieer het bestand).
-2. Importeer deze repository via **Repos > Import repository**.
-3. Draai in Azure Cloud Shell, vanuit de map van de repository:
+Open Azure Cloud Shell (bash), ingelogd met hetzelfde account als in Azure DevOps, en haal de scripts op:
+
+```bash
+az extension add --name azure-devops
+git clone https://github.com/AntoJUICT/dienstplanner.git
+cd dienstplanner
+```
+
+1. Maak een leeg project in je Azure DevOps-organisatie, met het procesmodel **Agile** (bij het aanmaken onder Advanced), en controleer je omgeving. Dit wijzigt niets:
+   `bash setup/preflight.sh --org https://dev.azure.com/<organisatie> --project <project> --resourcegroep <resourcegroep>`
+   Rood los je eerst op. Een gele regel lees je en loop je zelf na.
+2. Importeer deze repository in je project via **Repos > Import repository**.
+3. Zet het project klaar:
    `bash setup/setup.sh --org https://dev.azure.com/<organisatie> --project <project> --repo <repository>`
    Dit maakt de work items, de regel op `main` (wijzigen kan alleen via een pull request met een goedkeuring) en de variable group `noordlijn-agents` aan. Een tweede keer draaien verandert niets.
 4. Vul in **Pipelines > Library > noordlijn-agents** de secret `LLM_API_KEY` in.
 5. Zet alvast klaar wat de uitrol later nodig heeft. Dat duurt een kwartier tot twintig minuten, maar je hoeft er niet op te wachten:
    `bash setup/azure-voorbereiden.sh --resourcegroep <resourcegroep> --naam <kort achtervoegsel>`
-6. Werk de rest van de dag in de browser. Lokaal installeren is optioneel.
+   Heb je dit vooraf al gedaan, draai het dan opnieuw met dezelfde namen: dat is onschadelijk en dan is het meteen klaar.
+6. Begin bij `opdrachten/stap-1.md`. De rest van de dag werk je in de browser; lokaal installeren is optioneel.
 
 Pipelines maakt het script niet: die bouw je vandaag zelf, stap voor stap, in de map `pipelines/`. In `pipelines/README.md` staat welke namen ze krijgen.
 
