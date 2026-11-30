@@ -31,6 +31,11 @@ case "$TOEGANG" in stakeholder | express) ;; *) echo "--toegang verwacht stakeho
 jq() { command jq "$@" | tr -d '\r'; }
 ORG_NAME="${ORG%/}"; ORG_NAME="${ORG_NAME##*/}"
 APP="ca-dienstplanner-$NAAM"
+# A new Cloud Shell session starts without the extension; installing it on demand would stop to ask a question.
+if ! az extension show --name azure-devops >/dev/null 2>&1; then
+  echo "Azure DevOps-extensie installeren..."
+  az extension add --name azure-devops --yes
+fi
 
 PRINCIPAL="$(az resource show --resource-group "$RG" --name "$APP" --resource-type Microsoft.App/containerApps \
   --query identity.principalId -o tsv 2>/dev/null | tr -d '\r' || true)"

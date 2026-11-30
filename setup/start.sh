@@ -105,15 +105,6 @@ if [ "$AZURE" -eq 1 ]; then
   fi
 fi
 
-NAMEN="$HOME/dienstplanner-namen.txt"
-{
-  echo "Organisatie    $ORG"
-  echo "Project        $PROJECT"
-  echo "Repository     $PROJECT"
-  echo "RESOURCEGROEP  $RG"
-  echo "NAAM           $NAAM"
-} > "$NAMEN" 2>/dev/null || NAMEN=""
-
 stap "Klaar"
 echo "Organisatie    $ORG"
 echo "Project        $PROJECT"
@@ -122,14 +113,15 @@ echo "RESOURCEGROEP  $RG"
 echo "NAAM           $NAAM"
 echo "Azure DevOps   $SETUP_UITKOMST"
 echo "Azure          $AZURE_UITKOMST"
-[ -n "$NAMEN" ] && echo "Deze namen staan ook in $NAMEN."
+echo "Kopieer dit overzicht naar een notitie. Een nieuwe Cloud Shell-sessie begint vaak leeg: de map en dit overzicht zijn dan weg."
 echo
 echo "Nu zelf doen:"
 echo "  1. Vul je sleutel in: $ORG/$PROJECT/_library?itemType=VariableGroups > noordlijn-agents > LLM_API_KEY."
 echo "  2. Controleer je parallel jobs: Organization settings > Pipelines > Parallel jobs. Bij Microsoft-hosted moet 1 job of 1800 minuten staan."
 echo "  3. Begin bij opdrachten/stap-1.md."
 echo
-echo "Commando's voor later, met jouw namen ingevuld:"
+echo "Commando's voor later, met jouw namen ingevuld. Is je Cloud Shell-sessie verlopen en is de map weg?"
+echo "Haal de scripts dan eerst opnieuw op: git clone $BRON && cd dienstplanner"
 echo "  Vastgelopen in stap N:  bash setup/setup.sh --org $ORG --project $PROJECT --repo $PROJECT --stap N"
 echo "  Stap 6, toegang app:    bash setup/identiteit.sh --org $ORG --project $PROJECT --resourcegroep $RG --naam $NAAM"
 echo "  Alles controleren:      bash setup/preflight.sh --org $ORG --project $PROJECT --resourcegroep $RG"

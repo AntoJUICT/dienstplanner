@@ -64,19 +64,20 @@ else
     *) bad "Procesmodel $PROCESS wordt niet ondersteund. Maak een nieuw project aan met het procesmodel Agile." ;;
   esac
 
-  # Wat mag jij zelf? Dat vraagt Azure DevOps over jouw eigen aanmelding, dus je hoeft er geen beheerder voor te zijn.
-  # Bit 2 is "Edit project-level information": Project Administrators hebben het, gewone leden niet.
-  PERM_OUT="$(devops_invoke --area Security --resource Permissions \
-    --route-parameters securityNamespaceId=52d39943-cb85-4d7f-8fa8-c6baac873819 permissions=2 \
-    --query-parameters "tokens=\$PROJECT:vstfs:///Classification/TeamProject/$PROJECT_ID")"
-  if unknown_identity "$PERM_OUT"; then
-    unsure "Beheerrechten niet vast te stellen. $IDENTITY_HINT"
+  # Ben je Project Administrator? Kijk of je in die groep van het project staat.
+  # Een persoonlijk Microsoft-account heet in az "live.com#naam@gmail.com"; Azure DevOps kent "naam@gmail.com".
+  IK="$(az account show -o json 2>/dev/null | jq -r '.user.name // ""' 2>/dev/null | tr -d '[:space:]' || true)"
+  IK="${IK#*#}"
+  GROEP="$(az devops security group list --org "$ORG" --project "$PROJECT" --scope project \
+    --query "graphGroups[?displayName=='Project Administrators'].descriptor" -o tsv 2>/dev/null | tr -d '\r' | head -n 1 || true)"
+  LEDEN=""
+  if [ -n "$GROEP" ]; then
+    LEDEN="$(az devops security group membership list --org "$ORG" --id "$GROEP" --relationship members -o json 2>/dev/null || true)"
+  fi
+  if [ -n "$IK" ] && jq -e --arg ik "$IK" '[.[] | (.mailAddress // ""), (.principalName // "") | ascii_downcase] | index($ik | ascii_downcase) != null' <<<"${LEDEN:-{\}}" >/dev/null 2>&1; then
+    ok "Je bent Project Administrator van $PROJECT."
   else
-    case "$(jq -r 'if (.value | type) == "array" and (.value[0] | type) == "boolean" then (.value[0] | tostring) else "onbekend" end' <<<"$PERM_OUT" 2>/dev/null)" in
-      true) ok "Je hebt beheerrechten op het project." ;;
-      false) bad "Je bent geen Project Administrator van $PROJECT. Dat is nodig om pipelines, policies en rechten aan te maken. Vraag de eigenaar van de organisatie je toe te voegen (Project settings > Permissions > Project Administrators)." ;;
-      *) unsure "Beheerrechten niet vast te stellen (Azure DevOps gaf geen bruikbaar antwoord). Kijk zelf onder Project settings > Permissions > Project Administrators of je erin staat." ;;
-    esac
+    unsure "Beheerrechten niet vast te stellen: ${IK:-je account} staat niet rechtstreeks in de groep Project Administrators van $PROJECT. Heb je het project zelf aangemaakt, of ben je eigenaar van de organisatie, dan is het goed. Kijk anders onder Project settings > Permissions > Project Administrators."
   fi
 
   # 3. Parallel jobs
@@ -150,11 +151,12 @@ else
   done
 fi
 
-DESCRIPTOR="$(devops_invoke --area Location --resource ConnectionData | jq -r '.authenticatedUser.subjectDescriptor // ""' 2>/dev/null || true)"
-case "$DESCRIPTOR" in
-  aad.*) ok "De organisatie is gekoppeld aan Microsoft Entra ID." ;;
-  "") unsure "Niet vast te stellen of de organisatie aan Microsoft Entra ID is gekoppeld. Zie Organization settings > Microsoft Entra. Zonder koppeling gebruikt de knop voor meldingen in de app het vangnet (een pipeline)." ;;
-  *) note "De organisatie lijkt niet gekoppeld aan Microsoft Entra ID. De knop voor meldingen in de app gebruikt dan het vangnet (een pipeline)." ;;
+# Is de organisatie aan Microsoft Entra ID gekoppeld? Dan komen haar gebruikers uit Entra (origin aad).
+HERKOMST="$(devops_invoke --area graph --resource users | jq -r '[.value[]?.origin // empty] | unique | join(" ")' 2>/dev/null || true)"
+case " $HERKOMST " in
+  *" aad "*) ok "De organisatie is gekoppeld aan Microsoft Entra ID." ;;
+  *" msa "*) note "De organisatie is niet gekoppeld aan Microsoft Entra ID. Dat is geen probleem: de knop voor meldingen in de app gebruikt dan het vangnet (een pipeline)." ;;
+  *) unsure "Niet vast te stellen of de organisatie aan Microsoft Entra ID is gekoppeld. Zie Organization settings > Microsoft Entra. Zonder koppeling gebruikt de knop voor meldingen in de app het vangnet (een pipeline)." ;;
 esac
 echo "         Of je een app-registratie mag maken, is vooraf niet te controleren. Dat blijkt bij het aanmaken van de service connection."
 

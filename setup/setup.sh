@@ -45,6 +45,11 @@ if [ -n "$STAP" ] && ! [[ "$STAP" =~ ^[1-6]$ ]]; then echo "--stap verwacht een 
 jq() { command jq "$@" | tr -d '\r'; }
 export AZURE_CORE_ONLY_SHOW_ERRORS=true   # not as a leading flag: that hides extension commands on some az versions
 AZ=(az)
+# A new Cloud Shell session starts without the extension; installing it on demand would stop to ask a question.
+if ! az extension show --name azure-devops >/dev/null 2>&1; then
+  echo "Azure DevOps-extensie installeren..."
+  az extension add --name azure-devops --yes
+fi
 OPT=(--org "$ORG" --project "$PROJECT")
 log() { printf '%s\n' "$*"; }
 

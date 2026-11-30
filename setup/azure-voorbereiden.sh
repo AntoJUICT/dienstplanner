@@ -59,7 +59,7 @@ kandidaten() {
 }
 
 # A region can be allowed by the policy and still refuse this subscription. That only shows when you try.
-GEWEIGERD='MaxNumberOfEnvironmentsInSubExceeded|RequestDisallowedByAzure|locationineligible|not accepting new customers|try another region|LocationNotAvailableForResourceType'
+GEWEIGERD='MaxNumberOf[A-Za-z]*EnvironmentsInSubExceeded|cannot have more than [0-9]+ Container App Environments|RequestDisallowedByAzure|locationineligible|not accepting new customers|try another region|LocationNotAvailableForResourceType'
 FOUT=""
 # 0 = started, 3 = this region refuses the subscription, 1 = something else went wrong
 start_omgeving() { # regio
@@ -120,6 +120,10 @@ else
       printf '%s\n' "$FOUT" >&2
       echo >&2
       echo "Het aanmaken van de omgeving in $regio is niet gelukt. Lees de melding hierboven." >&2
+      if [ "$BESTOND" -eq 0 ]; then
+        echo "Resourcegroep $RG weer verwijderen, zodat er niets achterblijft (duurt een minuut)..." >&2
+        az group delete --name "$RG" --yes -o none || true
+      fi
       exit 1
     fi
     echo "De regio $regio neemt voor jouw abonnement nu geen nieuwe omgeving aan."

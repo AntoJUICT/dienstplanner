@@ -39,6 +39,8 @@ Wil je andere namen, bijvoorbeeld een resourcegroep die je van je IT-afdeling he
 
 Controleren zonder iets te wijzigen kan met `bash setup/preflight.sh --org https://dev.azure.com/<organisatie> --project dienstplanner --resourcegroep rg-dienstplanner`. Rood los je eerst op. Een gele regel lees je en loop je zelf na.
 
+Cloud Shell sluit een sessie na een tijd zonder activiteit, en een nieuwe sessie begint vaak leeg. Is de map `dienstplanner` weg, haal hem dan opnieuw op met de eerste twee regels hierboven. Wat in Azure DevOps en Azure staat, blijft gewoon staan. Bewaar het overzicht van het script in een notitie.
+
 Liever stap voor stap? `setup/setup.sh` en `setup/azure-voorbereiden.sh` doen stap 4 en 5 los; bovenin elk script staat hoe je het aanroept.
 
 Pipelines maakt het script niet: die bouw je vandaag zelf, stap voor stap, in de map `pipelines/`. In `pipelines/README.md` staat welke namen ze krijgen.
