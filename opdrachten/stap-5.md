@@ -29,10 +29,11 @@ Na deze stap rolt een merge naar `main` de applicatie uit naar je eigen Azure. D
    | `NAAM` | `NAAM` uit hetzelfde overzicht |
    | `TOEGESTAAN_IP` | je publieke adres; meerdere adressen scheid je met een komma |
 
-4. Neem de stage uit `infra/deploy-stage.yml` over in je `pipelines/ci.yml` en maak hem af. Lees `infra/main.bicep` om te zien welke parameters de uitrol verwacht.
-5. Breng de wijziging via een pull request naar `main`. De uitrol draait alleen op `main`.
-6. De eerste keer vraagt de run toestemming om de service connection te gebruiken. Geef die in het scherm van de run.
-7. Open het adres dat de run aan het eind toont en log in met een van de gebruikers uit de README.
+4. Geef je AI-assistent drie bestanden: je eigen `pipelines/ci.yml`, `infra/deploy-stage.yml` en `infra/main.bicep`. Vraag om één volledige `ci.yml` terug: jouw pipeline met daaronder de stage `Uitrol`, waarin deel twee en drie af zijn. Vraag er uitleg per regel bij.
+5. Vervang de hele inhoud van `pipelines/ci.yml` door het antwoord. Controleer voor je opslaat dat `stages:` één keer voorkomt en dat je eigen stage `Bouw` ongewijzigd is.
+6. Breng de wijziging via een pull request naar `main`. De uitrol draait alleen op `main`.
+7. De eerste keer vraagt de run toestemming om de service connection te gebruiken. Geef die in het scherm van de run.
+8. Open het adres dat de run aan het eind toont en log in met een van de gebruikers uit de README.
 
 ## Klaar als
 
