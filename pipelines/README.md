@@ -12,4 +12,3 @@ De namen liggen vast, omdat andere onderdelen ze op naam opzoeken:
 | `pipelines/testplan.yml` | `noordlijn-testplan` |
 | `pipelines/fix.yml` | `noordlijn-fix` |
 | `pipelines/dispatcher.yml` | `noordlijn-dispatcher` |
-| `pipelines/feedback.yml` | `noordlijn-feedback` |
