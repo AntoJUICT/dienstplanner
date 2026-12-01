@@ -26,8 +26,9 @@ Twee pipelines, met dezelfde opbouw als die van stap 2:
 2. Start `noordlijn-reproduceer` op een melding met de tag `bug`.
 3. Lees het rapport. Er zijn drie uitkomsten mogelijk: gereproduceerd, niet gereproduceerd, of geen fout omdat het gedrag klopt met de README.
 4. Controleer het bewijs zelf. Kloppen de stappen? Wijst de agent een oorzaak aan met bestand en regel?
-5. Start `noordlijn-testplan` op hetzelfde work item en vergelijk wat beide agents melden.
-6. Doe dit voor een tweede melding, bij voorkeur een vage.
+5. Schrijf een testplan in het veld **Repro Steps** van het work item: genummerde stappen in de web-app, elk met het resultaat dat je verwacht. De testplan-agent verzint zelf geen stappen; zonder plan voert hij niets uit.
+6. Start `noordlijn-testplan` op hetzelfde work item en vergelijk wat beide agents melden. Faalt een stap, ga dan na of de app of je plan niet klopt.
+7. Doe dit voor een tweede melding, bij voorkeur een vage.
 
 ## Klaar als
 
