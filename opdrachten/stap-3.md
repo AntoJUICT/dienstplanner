@@ -43,4 +43,4 @@ Twee pipelines, met dezelfde opbouw als die van stap 2:
 
 ## Loop je vast
 
-Werkende versies staan in `uitwerkingen/stap-3/`. Met `--stap 3` zet `setup/setup.sh` ze voor je klaar.
+- Kom je er niet uit, vraag het dan aan de begeleider.

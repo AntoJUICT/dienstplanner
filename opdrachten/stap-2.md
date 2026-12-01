@@ -47,4 +47,5 @@ Een secret komt niet vanzelf in een script terecht. Je moet hem onder `env:` doo
 
 ## Loop je vast
 
-Een werkende versie staat in `uitwerkingen/stap-2/audit.yml`. Met `--stap 2` zet `setup/setup.sh` hem voor je klaar. Stopt de run met een melding over de sleutel, controleer dan de secret in **Pipelines > Library**.
+- Stopt de run met een melding over de sleutel, controleer dan de secret in **Pipelines > Library**.
+- Kom je er niet uit, vraag het dan aan de begeleider.

@@ -45,8 +45,6 @@ Liever stap voor stap? `setup/setup.sh` en `setup/azure-voorbereiden.sh` doen st
 
 Pipelines maakt het script niet: die bouw je vandaag zelf, stap voor stap, in de map `pipelines/`. In `pipelines/README.md` staat welke namen ze krijgen.
 
-Loop je vast in een stap? In `uitwerkingen/stap-N/` staat een werkende versie. Met `bash setup/setup.sh ... --stap N` zet het script de pipelines tot en met stap N voor je klaar; wat je zelf al hebt aangemaakt, blijft zoals het is.
-
 Met `--opruimen` verwijdert het script weer alles wat het in Azure DevOps heeft aangemaakt. Wil je werken met een eigen agent in plaats van Claude Code? Voeg dan in de variable group een variabele `AGENT_CMD` toe met een commando dat de opdracht van stdin leest en het rapport naar stdout schrijft.
 
 ## Lokaal draaien

@@ -50,4 +50,5 @@ Beide scripts hebben `SYSTEM_ACCESSTOKEN` nodig. Het feedback-script leest de me
 
 ## Loop je vast
 
-Werkende versies staan in `uitwerkingen/stap-6/`. Met `--stap 6` zet `setup/setup.sh` ze voor je klaar. Zet de dispatcher een opmerking "de pipeline bestaat nog niet" op een work item, maak dan eerst de pipeline van die rol aan.
+- Zet de dispatcher een opmerking "de pipeline bestaat nog niet" op een work item, maak dan eerst de pipeline van die rol aan.
+- Kom je er niet uit, vraag het dan aan de begeleider.

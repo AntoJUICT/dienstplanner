@@ -49,5 +49,5 @@ Na deze stap rolt een merge naar `main` de applicatie uit naar je eigen Azure. D
 ## Loop je vast
 
 - Krijg je geen toegang tot je eigen applicatie, dan klopt het adres in `TOEGESTAAN_IP` niet. Pas de variabele aan en start de pipeline opnieuw.
-- Een werkende versie staat in `uitwerkingen/stap-5/ci.yml`. Met `--stap 5` zet `setup/setup.sh` de pipeline voor je klaar en zegt het of de service connection er is.
 - Lukt het aanmaken van de service connection niet in jouw omgeving, meld het dan. Werk deze stap mee met je buur.
+- Kom je er niet uit, vraag het dan aan de begeleider.

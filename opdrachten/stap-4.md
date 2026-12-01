@@ -38,4 +38,4 @@ Het bestand `pipelines/fix.yml` en de pipeline `noordlijn-fix`, met dezelfde opb
 
 ## Loop je vast
 
-Een werkende versie staat in `uitwerkingen/stap-4/fix.yml`. Met `--stap 4` zet `setup/setup.sh` hem voor je klaar.
+- Kom je er niet uit, vraag het dan aan de begeleider.

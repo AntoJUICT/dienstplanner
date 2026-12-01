@@ -122,7 +122,6 @@ echo "  3. Begin bij opdrachten/stap-1.md."
 echo
 echo "Commando's voor later, met jouw namen ingevuld. Is je Cloud Shell-sessie verlopen en is de map weg?"
 echo "Haal de scripts dan eerst opnieuw op: git clone $BRON && cd dienstplanner"
-echo "  Vastgelopen in stap N:  bash setup/setup.sh --org $ORG --project $PROJECT --repo $PROJECT --stap N"
 echo "  Stap 6, toegang app:    bash setup/identiteit.sh --org $ORG --project $PROJECT --resourcegroep $RG --naam $NAAM"
 echo "  Alles controleren:      bash setup/preflight.sh --org $ORG --project $PROJECT --resourcegroep $RG"
 echo "  Opruimen na afloop:     bash setup/setup.sh --org $ORG --project $PROJECT --repo $PROJECT --opruimen"

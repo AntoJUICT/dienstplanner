@@ -13,5 +13,3 @@ De namen liggen vast, omdat andere onderdelen ze op naam opzoeken:
 | `pipelines/fix.yml` | `noordlijn-fix` |
 | `pipelines/dispatcher.yml` | `noordlijn-dispatcher` |
 | `pipelines/feedback.yml` | `noordlijn-feedback` |
-
-Loop je vast? In `uitwerkingen/stap-N/` staat per stap een werkende versie.
