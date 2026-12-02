@@ -64,9 +64,73 @@ else
 fi
 
 stap "2. Project $PROJECT"
+# Check access before creating anything, and say which right is missing instead of a bare TF400813.
+ACCOUNT="$(az account show --query user.name -o tsv 2>/dev/null | tr -d '\r' || true)"
+geen_toegang() { # title, then lines with what is missing and how to fix it
+  {
+    echo "Gestopt: $1"
+    echo "Ingelogd in Cloud Shell als: ${ACCOUNT:-onbekend (draai az login)}"
+    echo "Organisatie:                 $ORG"
+    shift
+    echo
+    printf '%s\n' "$@"
+  } >&2
+  exit 1
+}
+TOEGANG_FOUT="$(az devops project list --org "$ORG" --top 1 -o none 2>&1 >/dev/null | tr -d '\r')" || {
+  case "$TOEGANG_FOUT" in
+    *"cannot be found"* | *404*)
+      geen_toegang "de organisatie bestaat niet." \
+        "Controleer de naam in --org. Je vindt hem in de adresbalk als je de organisatie in de browser opent." ;;
+    *"not been materialized"*)
+      geen_toegang "Azure DevOps kent dit account nog niet." \
+        "Wat ontbreekt: een eerste aanmelding in de browser." \
+        "Open $ORG in de browser, log in met hetzelfde account als hierboven en draai het script opnieuw." ;;
+    *TF400813* | *401* | *"not authorized"*)
+      geen_toegang "dit account is geen lid van de organisatie." \
+        "Wat ontbreekt: lidmaatschap van de organisatie met toegangsniveau Basic." \
+        "" \
+        "Meestal is de organisatie gemaakt met een ander account, of hangt hij aan een andere Microsoft Entra-directory" \
+        "dan waarmee je in Cloud Shell bent ingelogd. Open $ORG in de browser en kijk rechtsboven welk account daar staat." \
+        "Is dat een ander account, log dan in Cloud Shell in met dat account, of laat de eigenaar van de organisatie" \
+        "'${ACCOUNT:-jouw account}' toevoegen onder Organization settings > Users, met Basic en als Project Collection Administrator." \
+        "" \
+        "Melding van Azure DevOps: $TOEGANG_FOUT" ;;
+    *)
+      geen_toegang "de organisatie is niet bereikbaar." "Melding van Azure DevOps: $TOEGANG_FOUT" ;;
+  esac
+}
 PROJECT_JSON="$(az devops project show --project "$PROJECT" --org "$ORG" -o json 2>/dev/null || true)"
 if [ -z "$PROJECT_JSON" ] || [ "$(jq -r '.id // empty' <<<"$PROJECT_JSON" 2>/dev/null)" = "" ]; then
-  az devops project create --name "$PROJECT" --process Agile --source-control git --visibility private --org "$ORG" -o none
+  # Creating a project needs access level Basic (not Stakeholder) and the right 'Create new projects'.
+  # When a check cannot run (for example no right to read users), it is skipped and the create below has the last word.
+  ONTBREEKT=()
+  NIVEAU=""
+  if [ -n "$ACCOUNT" ]; then
+    NIVEAU="$(az devops user show --user "$ACCOUNT" --org "$ORG" --query accessLevel.licenseDisplayName -o tsv 2>/dev/null | tr -d '\r' || true)"
+    MAG_MAKEN="$(az devops security permission show --id 3e65f728-f8bc-4ecd-8764-7e378b19bfa7 --subject "$ACCOUNT" \
+      --token NAMESPACE --org "$ORG" -o tsv \
+      --query "[0].acesDictionary.*.resolvedPermissions[] | [?name=='CREATE_PROJECTS'].effectivePermission | [0]" \
+      2>/dev/null | tr -d '\r' || true)"
+    if [ "$NIVEAU" = "Stakeholder" ]; then
+      ONTBREEKT+=("- Toegangsniveau: je hebt Stakeholder, nodig is Basic (Organization settings > Users > jouw naam > Change access level).")
+    fi
+    if [ -n "$MAG_MAKEN" ] && [[ "$MAG_MAKEN" != Allow* ]]; then
+      ONTBREEKT+=("- Het recht 'Create new projects' op organisatieniveau (nu: $MAG_MAKEN). Dat krijg je als lid van" \
+        "  Project Collection Administrators (Organization settings > Permissions).")
+    fi
+  fi
+  if [ ${#ONTBREEKT[@]} -gt 0 ]; then
+    geen_toegang "dit account mag geen project maken in de organisatie." "Wat ontbreekt:" "${ONTBREEKT[@]}" \
+      "" "Vraag de eigenaar van de organisatie dit voor je te regelen en draai het script daarna opnieuw."
+  fi
+  if ! MAAK_FOUT="$(az devops project create --name "$PROJECT" --process Agile --source-control git --visibility private \
+    --org "$ORG" -o none 2>&1 | tr -d '\r')"; then
+    geen_toegang "het project $PROJECT kon niet worden gemaakt." \
+      "Je toegangsniveau: ${NIVEAU:-niet vast te stellen}" \
+      "Nodig om een project te maken: Basic en het recht 'Create new projects' (lid van Project Collection Administrators)." \
+      "" "Melding van Azure DevOps: $MAAK_FOUT"
+  fi
   echo "Project $PROJECT aangemaakt met het procesmodel Agile."
 else
   PROCESS="$(jq -r '.capabilities.processTemplate.templateName // "onbekend"' <<<"$PROJECT_JSON")"
